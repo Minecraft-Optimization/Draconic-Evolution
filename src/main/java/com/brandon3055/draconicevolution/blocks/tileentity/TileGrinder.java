@@ -21,10 +21,12 @@ import com.brandon3055.draconicevolution.api.modules.lib.ModularOPStorage;
 import com.brandon3055.draconicevolution.blocks.machines.Grinder;
 import com.brandon3055.draconicevolution.init.DEContent;
 import com.brandon3055.draconicevolution.inventory.GrinderMenu;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,13 +55,18 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvider, IInteractTile {
 
-    private static FakePlayer cachedFakePlayer;
+    private static final String OWNER_TAG = "grinder_owner";
+    private static final String FAKE_PLAYER_NAME = "Draconic Evolution Grinder";
+    private static final GameProfile DEFAULT_PROFILE = new GameProfile(UUID.fromString("5b5689b9-e43d-4282-a42a-dc916f3616b7"), FAKE_PLAYER_NAME);
+
     public final ManagedBool active = register(new ManagedBool("active", DataFlags.SAVE_NBT_SYNC_TILE, DataFlags.TRIGGER_UPDATE));
     public final ManagedByte aoe = register(new ManagedByte("aoe", (byte) getMaxAOE(), DataFlags.SAVE_BOTH_SYNC_TILE, DataFlags.CLIENT_CONTROL));
     public final ManagedBool showAOE = register(new ManagedBool("show_aoe", DataFlags.SAVE_NBT_SYNC_TILE, DataFlags.CLIENT_CONTROL));
@@ -86,6 +93,7 @@ public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvide
     private int coolDown = 0;
     private LivingEntity nextTarget = null;
     private int killRate = 5; //Number of ticks between kills
+    private GameProfile fakeProfile = null;
 
     public TileGrinder(BlockPos pos, BlockState state) {
         super(DEContent.TILE_GRINDER.get(), pos, state);
@@ -292,9 +300,9 @@ public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvide
             debug("Target Invalid: " + livingBase + ", [Is Player]");
             return false;
         }
-        if (DEConfig.grinderBlackList.isEmpty()) return true;
         ResourceLocation reg = BuiltInRegistries.ENTITY_TYPE.getKey(livingBase.getType());
-        return !(reg != null && DEConfig.grinderBlackList.contains(reg.toString()));
+        if (DEConfig.grinderBlackList.contains(reg.toString())) return false;
+        return ClaimHelper.canAttack(livingBase, getFakePlayer());
     }
 
     private void handleLootCollection() {
@@ -313,6 +321,10 @@ public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvide
         if (collectItems.get()) {
             List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, killZone.inflate(1, 1, 1));
             debug("Detected: " + items.size() + " Item entities");
+            if (getPersistentData().hasUUID(OWNER_TAG)) {
+                Map<BlockPos, Boolean> claimCache = new HashMap<>();
+                items.removeIf(item -> !claimCache.computeIfAbsent(item.blockPosition(), pos -> ClaimHelper.canModify(level, pos, getFakeProfile())));
+            }
             for (Direction dir : Direction.values()) {
                 BlockEntity target = level.getBlockEntity(worldPosition.relative(dir));
                 if (target != null) {
@@ -399,10 +411,22 @@ public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvide
     }
 
     public FakePlayer getFakePlayer() {
-        if (cachedFakePlayer == null) {
-            cachedFakePlayer = FakePlayerFactory.get((ServerLevel) level, new GameProfile(UUID.fromString("5b5689b9-e43d-4282-a42a-dc916f3616b7"), "Draconic Evolution Grinder"));
+        return FakePlayerFactory.get((ServerLevel) level, getFakeProfile());
+    }
+
+    //The fake player uses the UUID of the owner, so protection mods treat the grinder like the player who placed it.
+    private GameProfile getFakeProfile() {
+        if (fakeProfile == null) {
+            CompoundTag data = getPersistentData();
+            fakeProfile = data.hasUUID(OWNER_TAG) ? new GameProfile(data.getUUID(OWNER_TAG), FAKE_PLAYER_NAME) : DEFAULT_PROFILE;
         }
-        return cachedFakePlayer;
+        return fakeProfile;
+    }
+
+    public void setOwner(UUID owner) {
+        getPersistentData().putUUID(OWNER_TAG, owner);
+        fakeProfile = null;
+        setChanged();
     }
 
     @Override
@@ -425,6 +449,10 @@ public class TileGrinder extends TileBCore implements IRSSwitchable, MenuProvide
     @Override
     public InteractionResult useWithoutItem(BlockState state, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer) {
+            //Grinders placed before the owner was recorded belong to whoever opens them first.
+            if (!getPersistentData().hasUUID(OWNER_TAG)) {
+                setOwner(player.getUUID());
+            }
             player.openMenu(this, worldPosition);
             return InteractionResult.CONSUME;
         }

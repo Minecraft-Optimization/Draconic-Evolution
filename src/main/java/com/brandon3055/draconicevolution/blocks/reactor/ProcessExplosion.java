@@ -10,6 +10,7 @@ import com.brandon3055.brandonscore.utils.SimplexNoise;
 import com.brandon3055.brandonscore.utils.Utils;
 import com.brandon3055.draconicevolution.DEConfig;
 import com.brandon3055.draconicevolution.init.DEDamage;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import com.brandon3055.draconicevolution.lib.ExplosionHelper;
 import com.brandon3055.draconicevolution.network.DraconicNetwork;
 import com.brandon3055.draconicevolution.utils.LogHelper;
@@ -360,8 +361,8 @@ public class ProcessExplosion implements IProcess {
 
             if (DEConfig.reactorExplosionSpawnLava) {
                 LogHelper.startTimer("Adding Lava");
-                for (Long pos : lavaPositions) {
-                    level.setBlockAndUpdate(mPos.set(pos), lavaState);
+                for (BlockPos pos : ClaimHelper.filterExplosionBlocks(level, origin.pos(), lavaPositions.stream().map(BlockPos::of).toList())) {
+                    level.setBlockAndUpdate(pos, lavaState);
                 }
                 LogHelper.stopTimer();
             }
@@ -384,7 +385,7 @@ public class ProcessExplosion implements IProcess {
                     @Override
                     public void execute(Object[] args) {
                         List<Entity> list = level.getEntitiesOfClass(Entity.class, new AABB(Vec3.atLowerCornerOf(pos), Vec3.atLowerCornerOf(pos.offset(1, 1, 1))).inflate(calcRadius * 2.5, calcRadius * 2.5, calcRadius * 2.5));
-                        for (Entity e : list) {
+                        for (Entity e : ClaimHelper.filterExplosionEntities(level, pos, list)) {
                             double dist = Vec3D.getCenter(pos).distance(e);
                             float dmg = (1000) * (1F - (float) (dist / (calcRadius * 1.2D)));
                             if (dmg <= 0) continue;

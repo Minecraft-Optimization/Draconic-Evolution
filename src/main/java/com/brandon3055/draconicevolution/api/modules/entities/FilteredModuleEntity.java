@@ -37,11 +37,14 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -479,8 +482,29 @@ public abstract class FilteredModuleEntity<T extends ModuleData<T>> extends Modu
     @Override
     public void handleClientMessage(MCDataInput input) {
         if (slotsCount == 0) return;
-        filters = FILTERS_STREAM_CODEC.decode(((MCDataByteBuf) input).toRegistryFriendlyByteBuf());
+        RegistryFriendlyByteBuf buf = ((MCDataByteBuf) input).toRegistryFriendlyByteBuf();
+        RegistryOps<Tag> ops = buf.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        List<Filter> received = FILTERS_STREAM_CODEC.decode(buf);
+        filters = new ArrayList<>();
+        for (int i = 0; i < slotsCount; i++) {
+            int slot = i;
+            received.stream()
+                    .filter(filter -> filter.slot() == slot)
+                    .findFirst()
+                    .map(filter -> new Filter(slot, filter.stackFilter().map(stack -> stack.copyWithCount(1)), filter.tagFilter()))
+                    .filter(filter -> canSave(filter, ops))
+                    .ifPresent(filters::add);
+        }
         markDirty();
+    }
+
+    //The network codec accepts stacks that can not be saved to nbt. If one of those ends up on an item the player carrying it no longer saves.
+    private static boolean canSave(Filter filter, RegistryOps<Tag> ops) {
+        try {
+            return Filter.CODEC.encodeStart(ops, filter).isSuccess();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     //Filtering

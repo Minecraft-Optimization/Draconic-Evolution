@@ -19,6 +19,7 @@ import com.brandon3055.draconicevolution.blocks.reactor.ReactorEffectHandler;
 import com.brandon3055.draconicevolution.client.gui.ReactorGui;
 import com.brandon3055.draconicevolution.init.DEContent;
 import com.brandon3055.draconicevolution.inventory.ReactorMenu;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import com.brandon3055.draconicevolution.utils.LogHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -50,6 +51,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -581,6 +583,9 @@ public class TileReactorCore extends TileBCore implements MenuProvider {
         if (id == 99) {
             TileReactorComponent.RSMode mode = TileReactorComponent.RSMode.valueOf(data.readString());
             BlockPos pos = data.readPos();
+            if (pos.distManhattan(worldPosition) > COMPONENT_MAX_DISTANCE || !level.isLoaded(pos)) {
+                return;
+            }
             BlockEntity tile = level.getBlockEntity(pos);
             if (tile instanceof TileReactorComponent && ((TileReactorComponent) tile).tryGetCore() == this) {
                 ((TileReactorComponent) tile).setRSMode(client, mode);
@@ -727,6 +732,9 @@ public class TileReactorCore extends TileBCore implements MenuProvider {
                 entry.setValue(entry.getValue() + 1);
                 if (entry.getValue() > 100) {
                     i.remove();
+                    if (ClaimHelper.filterExplosionBlocks((ServerLevel) level, worldPosition, List.of(entry.getKey())).isEmpty()) {
+                        continue;
+                    }
                     level.levelEvent(2001, entry.getKey(), Block.getId(level.getBlockState(entry.getKey())));
                     level.removeBlock(entry.getKey(), false);
                 }

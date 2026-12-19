@@ -3,6 +3,7 @@ package com.brandon3055.draconicevolution.items.tools;
 import com.brandon3055.draconicevolution.DEConfig;
 import com.brandon3055.draconicevolution.init.DEContent;
 import com.brandon3055.draconicevolution.init.ItemData;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
@@ -23,7 +24,9 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Created by brandon3055 on 9/3/2016.
@@ -60,6 +63,7 @@ public class Magnet extends Item /*implements IBauble*/ {
             }
 
             boolean flag = false;
+            Map<BlockPos, Boolean> claimCache = new HashMap<>();
             for (ItemEntity itemEntity : items) {
 //                ItemStack item = itemEntity.getItem();
 
@@ -71,6 +75,11 @@ public class Magnet extends Item /*implements IBauble*/ {
 
                 CompoundTag itemTag = itemEntity.getPersistentData();
                 if (itemTag != null && itemTag.contains("PreventRemoteMovement")) {
+                    continue;
+                }
+
+                //32767 is the vanilla value for "can never be picked up".
+                if (itemEntity.pickupDelay == 32767) {
                     continue;
                 }
 
@@ -93,6 +102,10 @@ public class Magnet extends Item /*implements IBauble*/ {
                 }
 
                 if (blocked) {
+                    continue;
+                }
+
+                if (!world.isClientSide && !claimCache.computeIfAbsent(pos, p -> ClaimHelper.canModify(world, p, player.getGameProfile()))) {
                     continue;
                 }
 

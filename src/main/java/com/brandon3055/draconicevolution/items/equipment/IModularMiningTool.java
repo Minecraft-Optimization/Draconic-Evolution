@@ -13,6 +13,7 @@ import com.brandon3055.draconicevolution.api.modules.ModuleHelper;
 import com.brandon3055.draconicevolution.api.modules.ModuleTypes;
 import com.brandon3055.draconicevolution.api.modules.data.AOEData;
 import com.brandon3055.draconicevolution.init.EquipCfg;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -92,10 +93,11 @@ public interface IModularMiningTool extends IModularTieredItem {
             }
         }
 
-        aoeBlocks.forEach(block -> breakAOEBlock(stack, player.level(), block, player, refStrength, inventoryDynamic, rand.nextInt(Math.max(5, (breakRadius * breakDepth) / 5)) == 0));
+        //The event for the center block has already been fired by the vanilla break logic.
+        aoeBlocks.forEach(block -> breakAOEBlock(stack, player.level(), block, player, refStrength, inventoryDynamic, block.equals(pos), rand.nextInt(Math.max(5, (breakRadius * breakDepth) / 5)) == 0));
         List<ItemEntity> items = player.level().getEntitiesOfClass(ItemEntity.class, new AABB(aoe.key()));
         for (ItemEntity item : items) {
-            if (!player.level().isClientSide && item.isAlive()) {
+            if (!player.level().isClientSide && item.isAlive() && ClaimHelper.canModify(player.level(), item.blockPosition(), player.getGameProfile())) {
                 InventoryUtils.insertItem(inventoryDynamic, item.getItem(), false);
                 item.discard();
             }
@@ -178,7 +180,7 @@ public interface IModularMiningTool extends IModularTieredItem {
         return new Pair<>(pos.offset(-xMin, yOffset - yMin, -zMin), pos.offset(xMax, yOffset + yMax, zMax));
     }
 
-    default void breakAOEBlock(ItemStack stack, Level world, BlockPos pos, Player player, float refStrength, InventoryDynamic inventory, boolean breakFX) {
+    default void breakAOEBlock(ItemStack stack, Level world, BlockPos pos, Player player, float refStrength, InventoryDynamic inventory, boolean isCenter, boolean breakFX) {
         if (world.isEmptyBlock(pos)) {
             return;
         }
@@ -198,13 +200,11 @@ public interface IModularMiningTool extends IModularTieredItem {
         }
 
         if (player instanceof ServerPlayer serverPlayer) {
-            //Yea woops, all this code now gets called from within BreakEvent so we can not call BreakEvent. Not sure what to do avout this, because we really should be firing an event here...
-//            BlockEvent.BreakEvent event = CommonHooks.fireBlockBreak(world, serverPlayer.gameMode.getGameModeForPlayer(), serverPlayer, pos, state);
-//            if (event.isCanceled()) {
-//                ServerPlayer mpPlayer = (ServerPlayer) player;
-//                mpPlayer.connection.send(new ClientboundBlockUpdatePacket(world, pos));
-//                return;
-//            }
+            //This code gets called from within BreakEvent, ClaimHelper makes sure that the events fired here do not start another AOE.
+            if (!isCenter && !ClaimHelper.canBreak(world, pos, player)) {
+                serverPlayer.connection.send(new ClientboundBlockUpdatePacket(world, pos));
+                return;
+            }
 
             if (player.getAbilities().instabuild) {
                 if (block.onDestroyedByPlayer(state, world, pos, player, false, fluidState)) {

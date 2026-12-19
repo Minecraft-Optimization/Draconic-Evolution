@@ -86,6 +86,11 @@ public class MultiBlockBuilder implements IProcess {
             return;
         }
 
+        if (!ClaimHelper.canPlace(level, pos, player)) {
+            isDead = true;
+            return;
+        }
+
         Block placeBlock = extractPart(player, part);
         if (placeBlock != null) {
             level.setBlockAndUpdate(pos, placeBlock.defaultBlockState());

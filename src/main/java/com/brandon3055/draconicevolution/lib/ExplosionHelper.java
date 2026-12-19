@@ -145,8 +145,12 @@ public class ExplosionHelper {
             while (Util.getNanos() - server.nextTickTimeNanos < 50000000 && helper.toRemove.size() > 0) {
                 LogHelper.dev("Processing chunks at rad: " + index);
                 HashSet<Long> set = helper.toRemove.removeFirst();
+                List<BlockPos> blocks = new ArrayList<>(set.size());
                 for (long pos : set) {
-                    helper.removeBlock(mPos.set(pos));
+                    blocks.add(BlockPos.of(pos));
+                }
+                for (BlockPos pos : ClaimHelper.filterExplosionBlocks(helper.serverWorld, helper.start, blocks)) {
+                    helper.removeBlock(pos);
                 }
                 index++;
             }

@@ -42,6 +42,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -284,7 +285,8 @@ public class TileFusionCraftingCore extends TileBCore implements IFusionInventor
 
     @Override
     public List<IFusionInjector> getInjectors() {
-        if (injectorCache == null) {
+        //An injector that was broken in this tick can still be in the cache, its contents are already in the dropped item.
+        if (injectorCache == null || injectorCache.stream().anyMatch(e -> e instanceof BlockEntity tile && tile.isRemoved())) {
             injectorCache = injectorPositions.stream()
                     .map(level::getBlockEntity)
                     .filter(e -> e instanceof IFusionInjector)

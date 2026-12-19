@@ -20,6 +20,7 @@ import com.brandon3055.draconicevolution.integration.equipment.EquipmentManager;
 import com.brandon3055.draconicevolution.items.equipment.IModularArmor;
 import com.brandon3055.draconicevolution.items.equipment.IModularItem;
 import com.brandon3055.draconicevolution.items.equipment.IModularMiningTool;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceLocation;
@@ -70,7 +71,8 @@ public class ModularArmorEventHandler {
         NeoForge.EVENT_BUS.addListener(ModularArmorEventHandler::onLivingJumpEvent);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, ModularArmorEventHandler::breakSpeed);
         NeoForge.EVENT_BUS.addListener(ModularArmorEventHandler::onPlayerLogin);
-        NeoForge.EVENT_BUS.addListener(ModularArmorEventHandler::blockBreakEvent);
+        //Lowest, because this actually breaks blocks and protection mods must be able to cancel the event first.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ModularArmorEventHandler::blockBreakEvent);
 
         ATTRIBUTE_HANDLER.register(WALK_SPEED_ID, () -> Attributes.MOVEMENT_SPEED, ModularArmorEventHandler::getWalkSpeedAttribute);
         ATTRIBUTE_HANDLER.register(FLY_SPEED_ID, () -> Attributes.FLYING_SPEED, ModularArmorEventHandler::getFlightSpeedAttribute);
@@ -493,7 +495,7 @@ public class ModularArmorEventHandler {
 
     private static void blockBreakEvent(BlockEvent.BreakEvent event) {
         ItemStack stack = event.getPlayer().getMainHandItem();
-        if (event.isCanceled() || !(stack.getItem() instanceof IModularMiningTool miningTool)) {
+        if (event.isCanceled() || ClaimHelper.isBreakingAOE() || !(stack.getItem() instanceof IModularMiningTool miningTool)) {
             return;
         }
         if (miningTool.onBlockStartBreak(stack, event.getPos(), event.getPlayer())) {

@@ -20,6 +20,7 @@ import com.brandon3055.draconicevolution.inventory.FusionCraftingCoreMenu;
 import com.brandon3055.draconicevolution.inventory.ModularItemMenu;
 import com.brandon3055.draconicevolution.items.tools.DislocatorAdvanced;
 import com.brandon3055.draconicevolution.items.tools.Magnet;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -33,8 +34,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.neoforge.common.util.BlockSnapshot;
-import net.neoforged.neoforge.event.EventHooks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -184,8 +183,9 @@ public class ServerPacketHandler implements ICustomPacketHandler.IServerPacketHa
 //        }
 //
 //    }
+    //The server only closes invalid menus once per tick, so packets that modify the host must check the menu themselves.
     private void moduleSlotClick(Player player, MCDataInput input) {
-        if (player.containerMenu instanceof ModuleHostContainer container) {
+        if (player.containerMenu instanceof ModuleHostContainer container && player.containerMenu.stillValid(player)) {
             ModuleGrid grid = container.getGrid();
             if (grid != null) {
                 try (ModuleHost host = container.getModuleHost()) {
@@ -197,7 +197,7 @@ public class ServerPacketHandler implements ICustomPacketHandler.IServerPacketHa
     }
 
     private void moduleEntityMessage(Player player, MCDataInput input) {
-        if (player.containerMenu instanceof ModuleHostContainer container) {
+        if (player.containerMenu instanceof ModuleHostContainer container && player.containerMenu.stillValid(player)) {
             ModuleGrid grid = container.getGrid();
             if (grid != null) {
                 try (ModuleHost host = container.getModuleHost()) {
@@ -233,7 +233,7 @@ public class ServerPacketHandler implements ICustomPacketHandler.IServerPacketHa
         ResourceLocation id = packet.readResourceLocation();
         boolean maxTransfer = packet.readBoolean();
         RecipeHolder<?> recipe = sender.level().getRecipeManager().byKey(id).orElse(null);
-        if (recipe != null && recipe.value() instanceof IFusionRecipe fusionRecipe && sender.containerMenu instanceof FusionCraftingCoreMenu) {
+        if (recipe != null && recipe.value() instanceof IFusionRecipe fusionRecipe && sender.containerMenu instanceof FusionCraftingCoreMenu && sender.containerMenu.stillValid(sender)) {
             FusionRecipeTransferHelper.doServerSideTransfer(sender, (FusionCraftingCoreMenu) sender.containerMenu, fusionRecipe, maxTransfer);
         }
     }
@@ -266,7 +266,7 @@ public class ServerPacketHandler implements ICustomPacketHandler.IServerPacketHa
                 player.getInventory().removeItem(stack);
 
             } else if (level.isEmptyBlock(posOnSide)) {
-                if (!EventHooks.onBlockPlace(player, BlockSnapshot.create(level.dimension(), level, posHit), blockTrace.getDirection())) {
+                if (ClaimHelper.canPlace(level, posOnSide, player)) {
                     level.setBlockAndUpdate(posOnSide, DEContent.PLACED_ITEM.get().defaultBlockState().setValue(PlacedItem.FACING, blockTrace.getDirection()));
                     BlockEntity tile = level.getBlockEntity(posOnSide);
 

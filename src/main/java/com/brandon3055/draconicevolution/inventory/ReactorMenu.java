@@ -51,6 +51,8 @@ public class ReactorMenu extends DETileMenu<TileReactorCore> {
 
         Slot slot = getSlot(slotId);
         if (slot instanceof SlotReactor && clickTypeIn == ClickType.PICKUP) {
+            //The gui disables these slots while the reactor is not cold, but that is only checked client side.
+            if (tile.reactorState.get() != TileReactorCore.ReactorState.COLD) return;
             ItemStack stackInSlot = slot.getItem();
             ItemStack heldStack = player.containerMenu.getCarried();
 

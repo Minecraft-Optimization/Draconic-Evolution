@@ -18,6 +18,7 @@ import com.brandon3055.draconicevolution.api.modules.lib.ModuleHostImpl;
 import com.brandon3055.draconicevolution.init.EquipCfg;
 import com.brandon3055.draconicevolution.init.ModuleCfg;
 import com.brandon3055.draconicevolution.init.TechProperties;
+import com.brandon3055.draconicevolution.lib.ClaimHelper;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -193,6 +194,9 @@ public class ModularHoe extends HoeItem implements IModularTieredItem, IDraconic
         BlockToStackHelper.startItemCapture();
         for (BlockPos aoePos : BlockPos.betweenClosed(origin.offset(-aoe_range, 0, -aoe_range), origin.offset(aoe_range, 0, aoe_range))) {
             if (aoePos.equals(origin)) {
+                continue;
+            }
+            if (!ClaimHelper.canModify(level, aoePos, player.getGameProfile()) || !ClaimHelper.canModify(level, aoePos.above(), player.getGameProfile())) {
                 continue;
             }
 

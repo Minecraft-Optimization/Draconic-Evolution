@@ -67,6 +67,9 @@ public class DislocatorAdvanced extends Dislocator {
     public static final UUID MSG_ID2 = UUID.fromString("bb5bf7be-5fbb-44b1-b7bc-35ac89b2890c");
     public static final UUID MSG_ID3 = UUID.fromString("d9349a0c-6013-43ea-9be2-04686eb8bd2d");
 
+    private static final int MAX_TARGETS = 512;
+    private static final int MAX_NAME_LENGTH = 128;
+
     public DislocatorAdvanced(Properties properties) {
         super(properties);
     }
@@ -295,6 +298,11 @@ public class DislocatorAdvanced extends Dislocator {
 
     //Interaction Handling
 
+    //All of this is stored on the item and synced to clients, so it must not be able to grow without limit.
+    private static String limitName(String name) {
+        return name.length() > MAX_NAME_LENGTH ? name.substring(0, MAX_NAME_LENGTH) : name;
+    }
+
     public void handleClientAction(ServerPlayer player, ItemStack stack, MCDataInput input) {
         int action = input.readByte();
         int selectIndex = getSelectedIndex(stack);
@@ -304,9 +312,10 @@ public class DislocatorAdvanced extends Dislocator {
 
         switch (action) {
             case 0: //Add Current Pos
+                if (list.size() >= MAX_TARGETS) return;
                 int mode = input.readByte();
                 int index = input.readVarInt();
-                DislocatorTarget newPoint = new DislocatorTarget(player).setName(input.readString());
+                DislocatorTarget newPoint = new DislocatorTarget(player).setName(limitName(input.readString()));
                 if (mode == 1 || index < 0) { //Add Top
                     list.addFirst(newPoint);
                 } else if (mode == 2 || index >= list.size()) { //Add Bottom
@@ -320,7 +329,7 @@ public class DislocatorAdvanced extends Dislocator {
                 DataUtils.safeRemove(list, input.readVarInt());
                 break;
             case 2: //Update Name
-                DataUtils.ifPresent(list, input.readVarInt(), e -> e.setName(input.readString()));
+                DataUtils.ifPresent(list, input.readVarInt(), e -> e.setName(limitName(input.readString())));
                 break;
             case 3: //Update Lock
                 DataUtils.ifPresent(list, input.readVarInt(), e -> e.setLocked(input.readBoolean()));
